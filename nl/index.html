@@ -352,7 +352,7 @@ textarea { min-height: 150px; resize: vertical; }
 
   const MAX_PROFILS = 6;
   // Numéro de version (MAJEUR.MINEUR.CORRECTIF) : à augmenter à chaque mise en ligne
-  const VERSION = "1.9.0";
+  const VERSION = "1.10.0";
   let versionEnLigne = null;   // version publiée sur le site, lue dans version.json
   const ANIMAUX = ["🦁", "🐸", "🐼", "🦊", "🐰", "🐙", "🐢", "🦄", "🐶", "🐱", "🐵", "🐧", "🐨", "🐯", "🦖", "🐝"];
   const COULEURS = ["#f2545b", "#ff8a3d", "#ffb627", "#22b573", "#3aa8e0", "#7176d6", "#d465c2"];
@@ -369,6 +369,8 @@ textarea { min-height: 150px; resize: vertical; }
   ];
   const exoDe = id => EXOS.find(e => e.id === id) || EXOS[2];
   const NIVEAUX = [5, 10, 20, 100];        // « jusqu'à … »
+  const NIVEAUX_QCM = [6, 10, 20];         // « Le bon résultat » a ses propres niveaux, choisis avant de jouer
+  const niveauxDe = exo => exo === "qcm" ? NIVEAUX_QCM : NIVEAUX;
   const MAX_OBJETS = 20;                   // on ne compte jamais plus de 20 objets
   const OBJETS = NL
     ? [["🍎", "appels"], ["⭐", "sterren"], ["🐞", "lieveheersbeestjes"], ["🎈", "ballonnen"], ["🐟", "vissen"], ["🌸", "bloemen"], ["🚗", "auto's"], ["🍓", "aardbeien"], ["🐥", "kuikens"], ["🍪", "koekjes"]]
@@ -408,7 +410,8 @@ textarea { min-height: 150px; resize: vertical; }
   const dateCourte = iso => { const d = new Date(iso); return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0"); };
   const NOMBRES = [5, 10, 15, 20, 30, 50];
   const calculs = n => n + L(" calcul" + (n > 1 ? "s" : ""), n === 1 ? " som" : " sommen");
-  const choixDe = p => { const c = { exo: "plusmoins", niveau: 10, ...(choix[p.id] || {}) }; if (!EXOS.some(e => e.id === c.exo)) c.exo = "plusmoins"; return c; };
+  const choixDe = p => { const c = { exo: "plusmoins", niveau: 10, niveauQcm: 10, ...(choix[p.id] || {}) }; if (!EXOS.some(e => e.id === c.exo)) c.exo = "plusmoins"; if (!NIVEAUX_QCM.includes(c.niveauQcm)) c.niveauQcm = 10; return c; };
+  const niveauJeu = c => c.exo === "qcm" ? c.niveauQcm : c.niveau;
   const libelleCalcul = (exo, niveau) => exoDe(exo).ico + " " + exoDe(exo).nom + L(" · jusqu'à ", " · tot ") + niveau;
   const sauverProfils = () => ecrire("profils", profils);
   const sauverResultats = () => ecrire("resultats", resultats);
@@ -554,8 +557,8 @@ textarea { min-height: 150px; resize: vertical; }
     if (exo === "plusmoins") exo = hasard(0, 1) ? "plus" : "moins";
     let q;
     if (exo === "qcm") {
-      // une addition ou une soustraction jusqu'à 10 au plus (jamais sous zéro) et quatre réponses, une seule est bonne
-      const max = Math.min(niveau, 10);
+      // une addition ou une soustraction jusqu'au niveau choisi (6, 10 ou 20 ; jamais sous zéro) et quatre réponses, une seule est bonne
+      const max = Math.min(niveau, 20);
       let a, b, signe, rep;
       if (hasard(0, 1)) { rep = hasard(1, max); a = hasard(0, rep); b = rep - a; signe = "+"; }
       else { a = hasard(1, max); b = hasard(0, a); rep = a - b; signe = "−"; }
@@ -815,8 +818,10 @@ textarea { min-height: 150px; resize: vertical; }
     const c = choixDe(profil);
     const btns = NOMBRES.map(n => `<button class="duree" data-a="nombre" data-v="${n}" aria-pressed="${n === nombreChoisi}"><b>${n}</b><span>${L("calculs", "sommen")}</span></button>`).join("");
     return `
-      ${barre(retour("versCalculs"), `<h2>${libelleCalcul(c.exo, c.niveau)}</h2>`, avatarProfil(profil))}
+      ${barre(retour("versCalculs"), `<h2>${libelleCalcul(c.exo, niveauJeu(c))}</h2>`, avatarProfil(profil))}
       <div class="centre">
+        ${c.exo === "qcm" ? `<div class="entete"><h1>${L("Résultat maximum ?", "Hoogste uitkomst?")}</h1></div>
+        <div class="niveaux">${NIVEAUX_QCM.map(n => `<button class="puce" data-a="niveauQcm" data-v="${n}" aria-pressed="${n === c.niveauQcm}">${n}</button>`).join("")}</div>` : ""}
         <div class="entete"><h1>${L("Combien de calculs ?", "Hoeveel sommen?")}</h1></div>
         <div class="durees nombres">${btns}</div>
         <div class="bas"><button class="gros vert" data-a="lancerNormal" style="min-width:260px">▶ Start</button></div>
@@ -892,12 +897,13 @@ textarea { min-height: 150px; resize: vertical; }
     const dernier = tous[tous.length - 1], c = choixDe(profil);
     if (v.exo == null) v.exo = dernier ? dernier.exo : c.exo;
     if (v.niveau == null) v.niveau = dernier ? dernier.niveau : c.niveau;
+    if (!niveauxDe(v.exo).includes(v.niveau)) v.niveau = v.exo === "qcm" ? c.niveauQcm : c.niveau;
     const base = { exo: v.exo, niveau: v.niveau };
     const derniers = resultatsDe(profil.id, base), dernierIci = derniers[derniers.length - 1];
     if (v.nombre == null) v.nombre = dernierIci ? dernierIci.nombre : nombreChoisi;
     const avecNombre = (label, n) => n ? `${label} <small>(${n})</small>` : label;
     const pucesExo = EXOS.map(e => `<button class="puce exo" style="--c:${e.c}" data-a="progresExo" data-v="${e.id}" aria-pressed="${e.id === v.exo}">${avecNombre(e.ico + " " + e.nom, resultatsDe(profil.id, { exo: e.id, niveau: v.niveau }).length)}</button>`).join("");
-    const pucesNiveau = NIVEAUX.map(n => `<button class="puce normal" data-a="progresNiveau" data-v="${n}" aria-pressed="${n === v.niveau}">${avecNombre(L("jusqu'à ", "tot ") + n, resultatsDe(profil.id, { exo: v.exo, niveau: n }).length)}</button>`).join("");
+    const pucesNiveau = niveauxDe(v.exo).map(n => `<button class="puce normal" data-a="progresNiveau" data-v="${n}" aria-pressed="${n === v.niveau}">${avecNombre(L("jusqu'à ", "tot ") + n, resultatsDe(profil.id, { exo: v.exo, niveau: n }).length)}</button>`).join("");
     let contenu = "";
     {
       const pucesN = NOMBRES.map(n => `<button class="puce normal" data-a="progresNombre" data-v="${n}" aria-pressed="${n === v.nombre}">${avecNombre(String(n), resultatsDe(profil.id, { ...base, nombre: n }).length)}</button>`).join("");
@@ -955,7 +961,7 @@ textarea { min-height: 150px; resize: vertical; }
             <li><b>🧮 Plus en min</b>: optellen en aftrekken door elkaar; de uitkomst is nooit groter dan het gekozen niveau en nooit kleiner dan nul.</li>
             <li><b>🤔 Het juiste teken</b>: twee getallen en de uitkomst (7 ? 3 = 4), het kind tikt op + of −.</li>
             <li><b>⚖️ Vergelijken</b>: twee getallen of twee domino's, het kind tikt op &lt; (kleiner), = (gelijk) of &gt; (groter).</li>
-            <li><b>🎯 Het juiste antwoord</b>: een optelling of aftrekking tot 10 (nooit onder nul), met 4 antwoorden eronder; er is er maar één juist.</li>
+            <li><b>🎯 Het juiste antwoord</b>: een optelling of aftrekking met 4 antwoorden eronder; er is er maar één juist. Vooraf kiest u de hoogste uitkomst: 6, 10 of 20 (nooit onder nul).</li>
             <li><b>🎲 Mix</b>: van alles wat (tellen, de rij, plus en min, het juiste teken, vergelijken, het juiste antwoord).</li>
           </ul>
           <p class="aide">Het kind antwoordt zelf door op het juiste antwoord te tikken. Na een fout verschijnt het juiste antwoord in het groen. Als het kind op het kader tikt, leest de app de som voor.</p>
@@ -968,7 +974,7 @@ textarea { min-height: 150px; resize: vertical; }
             <li><b>🧮 Plus et moins</b> : additions et soustractions mélangées ; le résultat ne dépasse jamais le niveau choisi et ne descend jamais sous zéro.</li>
             <li><b>🤔 Le bon signe</b> : deux nombres et le résultat (7 ? 3 = 4), l'enfant touche + ou −.</li>
             <li><b>⚖️ Comparer</b> : deux nombres ou deux dominos, l'enfant touche &lt; (plus petit), = (égal) ou &gt; (plus grand).</li>
-            <li><b>🎯 Le bon résultat</b> : une addition ou une soustraction jusqu'à 10 (jamais sous zéro), avec 4 réponses en dessous ; une seule est la bonne.</li>
+            <li><b>🎯 Le bon résultat</b> : une addition ou une soustraction, avec 4 réponses en dessous ; une seule est la bonne. Avant de jouer, on choisit le résultat maximum : 6, 10 ou 20 (jamais sous zéro).</li>
             <li><b>🎲 Mélange</b> : un peu de tout (compter, la suite, plus et moins, le bon signe, comparer, le bon résultat).</li>
           </ul>
           <p class="aide">L'enfant répond seul en touchant la bonne réponse. Après une erreur, la bonne réponse s'affiche en vert. En touchant le cadre, l'app lit le calcul à voix haute.</p>
@@ -1033,7 +1039,7 @@ textarea { min-height: 150px; resize: vertical; }
   function demarrer() {
     const c = choixDe(profil);
     partie = {
-      nombre: nombreChoisi, exo: c.exo, niveau: c.niveau, recents: [], index: 0, total: nombreChoisi, q: null,
+      nombre: nombreChoisi, exo: c.exo, niveau: niveauJeu(c), recents: [], index: 0, total: nombreChoisi, q: null,
       justes: 0, faux: 0, debut: Date.now(), occupe: false, arretArme: false
     };
     partie.q = calculSuivant(partie);
@@ -1142,6 +1148,7 @@ textarea { min-height: 150px; resize: vertical; }
     },
     versCalculs() { aller("calculs"); },
     niveau(el) { changerChoix({ niveau: Number(el.dataset.v) }); afficher(); },
+    niveauQcm(el) { changerChoix({ niveauQcm: Number(el.dataset.v) }); afficher(); },
     choisirExo(el) { changerChoix({ exo: el.dataset.v }); aller("normal"); },
     nombre(el) { nombreChoisi = Number(el.dataset.v); ecrire("nombre", nombreChoisi); afficher(); },
     lancerNormal() { demarrer(); },

@@ -2,6 +2,7 @@
 
 Numérotation MAJEUR.MINEUR.CORRECTIF : MINEUR pour une nouveauté, CORRECTIF pour une correction.
 
+- **1.10.0** — « Le bon résultat » : avant de jouer, on choisit le résultat maximum, 6, 10 ou 20 (FR et NL).
 - **1.9.0** — Nouveau jeu « Le bon résultat » (NL « Het juiste antwoord ») : une addition ou une soustraction jusqu'à 10 (jamais sous zéro), avec 4 réponses en dessous dont une seule est la bonne ; aussi dans Mélange.
 - **1.8.4** — Script de synchronisation : un profil supprimé (et ses parties) n'est plus jamais remis dans le Sheet par un autre appareil.
 - **1.8.3** — Script de synchronisation corrigé : il remet la ligne de titres si elle manque, n'ajoute plus les profils en double et ignore les doublons existants (nouvelle fonction « nettoyer »). C'est ce qui empêchait l'iPhone et l'iPad de voir les mêmes profils.
